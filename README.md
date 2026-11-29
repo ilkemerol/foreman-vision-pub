@@ -23,7 +23,7 @@ foreman-vision turns every Claude Code session on your machine into a floor of a
 It runs in your browser on `127.0.0.1`, reads only what Claude Code already writes on your disk, and sends nothing anywhere.
 
 > [!IMPORTANT]
-> **foreman-vision works only with [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (Anthropic's Claude) for now.** It is built on Claude Code's hook events and its session transcript files. Other coding agents and CLIs (Codex, Gemini CLI, Cursor, …) are not supported yet.
+> **foreman-vision works only with [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (Anthropic's Claude) for now.** It is built on Claude Code's hook events and its session transcript files, so Claude Code is required. Work that foreman's Codex mode hands to Codex from inside a Claude Code session shows up as Codex agents (see [foreman](#foreman-the-orchestrator-skill)). Other coding agents and CLIs run on their own (Codex CLI, Gemini CLI, Cursor, …) are not supported yet.
 
 <p align="center">
   <img src="docs/media/demo-iso.gif" alt="foreman-vision isometric office: agents work at desks, three wait in the waiting room with balloons, one walks to the Done lounge" width="960">
@@ -35,6 +35,7 @@ It runs in your browser on `127.0.0.1`, reads only what Claude Code already writ
 
 - **One floor per session.** Every Claude Code session on the machine gets its own floor, listed in the left sidebar (highest floor number on top) with running / waiting / done counters. Floor numbers (`F1`, `F2`, …) follow session age with no gaps: when a floor goes, the ones above it move down one; a floor's office colour stays with the session.
 - **Sub-agents as pixel characters.** Each sub-agent walks to a desk in one of three work rooms (main office, server room, library) and keeps it until it is done. Its job and current tool show under its name (`▸ Bash npm test`). Sub-agents of the same type (for example `marketing:*`) sit together, while general-purpose ones spread out at random.
+- **Claude and Codex at a glance.** A Claude plaque hangs right of the clock on the main office wall. In a foreman session with Codex mode on, a Codex plaque hangs beside it when the wall has room (faded while Codex is cooling down or unusable), each Codex agent wears a small OpenAI knot by its head, and it stays at work while its Codex job runs. Kanban cards show each agent's engine, and an Agents strip above the columns shows the floor's engines. A Codex agent's pop-up shows the Codex model and effort of its task.
 - **Five rooms and a corridor.** Main office, server room, library, waiting room and the Done lounge, each with its own door, sign and theme.
 - **Waiting is impossible to miss.** Permission requests, questions and foreman decisions put the agent in the waiting room with a balloon: a bell or siren when you have to act, a question mark when the foreman will handle it.
 - **Three views of the same data.** Pixel office, Hybrid (the main agent in the middle, stage cards orbiting around it) and Kanban (Queued · Running · Waiting on you · Verifying · Done/Failed, one floor at a time).
@@ -146,7 +147,7 @@ The simulator plays scripted sessions into a throwaway sandbox, so you can look 
 
 ```bash
 node src/cli.ts simulate --scenario pixel --port 4787
-# other scenarios: --scenario hybrid | done | fire | ask | team      speed: --speed 2
+# other scenarios: --scenario hybrid | done | fire | ask | team | codex      speed: --speed 2
 ```
 
 - `pixel`: floors arrive over time; agents work, wait for a permission or an answer, finish and fail.
@@ -155,6 +156,7 @@ node src/cli.ts simulate --scenario pixel --port 4787
 - `fire`: five sub-agents pass 30 minutes of work and the server room catches fire; the fire brigade puts it out.
 - `ask`: a foreman floor's main agent asks two questions and waits; answer them from its pop-up. On two other floors the questions are answered in the terminal.
 - `team`: one foreman floor of marketing, caveman, Explore and general-purpose sub-agents; each team sits together, the general-purpose ones spread out.
+- `codex`: a foreman floor whose Codex engine turns on, dims and goes off, with Claude and Codex agents, a running Codex job and a fall-back to Claude; a second floor runs Claude only.
 
 Every image on this page was recorded from the simulator.
 
@@ -181,7 +183,7 @@ This removes only foreman-vision's own hook entries from `settings.json`, after 
 | Command | What it does |
 |---|---|
 | `node src/cli.ts serve [--port N]` | Serves the UI and the live event stream on `127.0.0.1` (default port 4780). |
-| `node src/cli.ts simulate [--scenario pixel\|hybrid\|done\|fire\|ask\|team] [--speed X] [--port N]` | Runs a scripted demo in a temporary sandbox. |
+| `node src/cli.ts simulate [--scenario pixel\|hybrid\|done\|fire\|ask\|team\|codex] [--speed X] [--port N]` | Runs a scripted demo in a temporary sandbox. |
 | `node src/cli.ts simulate [x.jsonl ...] [--copies N] [--speed X] [--port N]` | Replays recorded hook sessions in a temporary sandbox, one floor per file and copy; with no file it replays `test/fixtures/*.jsonl`. |
 | `node src/cli.ts install` | Merges the hooks into Claude Code's `settings.json`. Idempotent; writes a `settings.json.fv-backup-<time>` first and stops without writing if the file is not valid JSON. |
 | `node src/cli.ts uninstall` | Removes only foreman-vision's hook entries. |
@@ -238,6 +240,7 @@ foreman-vision started as the window into **foreman**, a Claude Code skill that 
 - the main agent becomes the **Foreman** at its own desk, and the floor card gets a `foreman` badge;
 - board rows add **job names, notes and stages** that hooks alone cannot know: `queued` pieces wait by the entrance as faded placeholders, `verifying` shows while the foreman checks a result, and `done` / `failed` come from the board;
 - foreman's waiting reasons (`needs-decision`, `blocked`, `needs-info`, `needs-agent`) become balloons, and the first two notify you;
+- with foreman 2.4.0 or later and its opt-in Codex mode on, foreman's `codex-<sid>.json` state file brings the Codex plaque, the knot on Codex agents and their Codex model and effort in the pop-up; a task that asked for no model shows the default `model` from Codex's `config.toml` (`$CODEX_HOME`, else `~/.codex`). A `codex job <id> running` row keeps its Codex agent at work until the job ends;
 - `/foreman on` offers to start foreman-vision and gives you the URL; `/foreman off` offers to stop it, or, while other foreman sessions still use it, to hide only this session's floor (the floor crumbles away).
 
 foreman lives in its own, separate repository: **[ilkemerol/foreman](https://github.com/ilkemerol/foreman)**, with its own install steps. Like foreman-vision, it works only with Claude Code. foreman finds a clone through its hook entry in `settings.json`, and the plugin through `~/.claude/foreman-vision/plugin-root`, which the plugin writes at every session start.
@@ -279,9 +282,10 @@ foreman-vision stands on the shoulders of other projects.
 - **[LottieFiles](https://lottiefiles.com)** animations under the Lottie Simple License: confetti, bell, question mark, alert lamp, success check, and "Coffee cup being filled" by Carolina Salazar (`web/public/lottie/`). What each one is used for and the known authors are listed in [`web/public/lottie/README.md`](web/public/lottie/README.md).
 - **[lottie-web](https://github.com/airbnb/lottie-web)** (MIT) plays them.
 - **[claude-office](https://github.com/paulrobello/claude-office)** by Paul Robello and **[Claude-Code-Agent-Monitor](https://github.com/hoangsonww/Claude-Code-Agent-Monitor)** (both MIT) inspired the hook-based design, the safe settings merge, the simulator and the "silence never means done" rule.
+- The OpenAI knot on Codex agents and the Codex plaque is sampled from the `openai.svg` of **[Simple Icons](https://github.com/simple-icons/simple-icons)** (CC0 1.0); the Claude spark is drawn pixel by pixel.
 - The isometric furniture and walls, the cat, the robot, the couriers and the rest of the office life are drawn procedurally in code.
 
-Product names and logos shown by the couriers (Microsoft 365, Teams, Outlook, Google, Gmail, …) are trademarks of their owners. foreman-vision is not affiliated with or endorsed by them, or by Anthropic.
+Product names and logos shown by the couriers (Microsoft 365, Teams, Outlook, Google, Gmail, …) and the Claude and OpenAI logos that mark each agent's engine are trademarks of their owners. foreman-vision is not affiliated with or endorsed by them, including Anthropic and OpenAI.
 
 ## Contributing
 

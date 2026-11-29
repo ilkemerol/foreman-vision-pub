@@ -1,7 +1,21 @@
 # Changelog
 
-All notable changes to foreman-vision. The plugin has no version number, so entries are dated.
+All notable changes to foreman-vision, newest first. Entries are dated; since 0.2.0 the version in `package.json`, which the About pop-up shows, is named in the entry that changes it.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## 2026-11-29
+
+### Added
+
+- **Claude and Codex engine markers.** foreman-vision reads foreman's per-session Codex state file (`codex-<sid>.json`, foreman 2.4.0 or later with its opt-in Codex mode). A Claude plaque hangs right of the clock on the main office wall; while the session's Codex mode is on, a Codex plaque hangs beside it when the wall has room, faded while Codex is cooling down or unusable. Both stay lit at night, and the wall decor moves off them.
+- **Codex agents.** A `codex:codex-rescue` agent wears a small OpenAI knot by its head in the flat and isometric offices, and its desk tag sits above it. While foreman's board says `codex job <id> running`, the agent stays at work with a `codex` tool, and its monitor flame counts the whole job.
+- **Engines on Kanban.** Each card has an engine row (Claude or Codex), and an Agents strip above the columns shows the floor's engines.
+- **Codex model in the pop-up.** A Codex agent's pop-up shows its Codex task's model and effort: the model Codex ran, else the one requested, else the default `model` in Codex's `config.toml` (`$CODEX_HOME`, else `~/.codex`).
+- `node src/cli.ts simulate --scenario codex` plays a foreman floor whose Codex state goes on, dim and off, with Claude and Codex agents, a running Codex job and a hand-back to Claude, next to a Claude-only floor.
+
+### Changed
+
+- The version in `package.json` is now 0.3.0; the About pop-up shows it.
 
 ## 2026-11-19
 
