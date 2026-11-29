@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The README's flat, isometric and Kanban images show the engine plaques, the Codex agents and the Kanban engine rows.
 - The version in `package.json` is now 0.3.0; the About pop-up shows it.
 
 ## 2026-11-19
