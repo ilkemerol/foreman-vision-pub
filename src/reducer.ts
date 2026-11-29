@@ -1,4 +1,4 @@
-import type { BoardStage, ConnectorCall, ContextUse, ForemanMode, HookPayload, Reason, SpoolLine, Stage, ToolCall, ToolRun } from '../shared/types.ts';
+import type { BoardStage, CodexState, ConnectorCall, ContextUse, ForemanMode, HookPayload, Reason, SpoolLine, Stage, ToolCall, ToolRun } from '../shared/types.ts';
 
 export type HookStage = 'spawning' | 'running' | 'waiting' | 'idle' | 'stopped' | 'abandoned';
 
@@ -33,6 +33,8 @@ export interface SessionFacts {
   ended: boolean;
   pid?: number;   // its Claude process, from this machine's registry (engine endGone); the view memory keeps it
   foreman: ForemanMode;
+  codex: CodexState;   // from codex-<sid>.json (board.ts parseCodex), the foreman mode not applied
+  codexModels: Map<string, string>;   // agent_id → its Codex task's "model · effort" (board.ts parseCodexModels)
   board: BoardRow[];
   agents: Map<string, AgentFacts>;
   bindings: Map<string, string>; // tool_use_id → agent_id
@@ -50,7 +52,7 @@ export interface State { sessions: Map<string, SessionFacts>; unknownEvents: num
 export type Action =
   | { kind: 'hook'; line: SpoolLine }
   | { kind: 'bind'; sid: string; toolUseId: string; agentId: string }
-  | { kind: 'board'; sid: string; foreman: ForemanMode; rows: BoardRow[] }
+  | { kind: 'board'; sid: string; foreman: ForemanMode; rows: BoardRow[]; codex?: CodexState; codexModels?: Map<string, string> }
   | { kind: 'transcript'; sid: string; agentId: string; at: number; model: string | null; tokens: number | null; context: ContextUse | null }
   | { kind: 'tick'; now: number; abandonMs: number }
   | { kind: 'badLine' }
@@ -81,7 +83,7 @@ export function reduce(state: State, action: Action): State {
     }
     case 'board': {
       const s = state.sessions.get(action.sid);
-      if (s) { s.foreman = action.foreman; s.board = action.rows; }
+      if (s) { s.foreman = action.foreman; s.board = action.rows; s.codex = action.codex ?? 'off'; s.codexModels = action.codexModels ?? new Map(); }
       break;
     }
     case 'transcript': {
@@ -118,7 +120,7 @@ function newAgent(id: string, ts: number, over: Partial<AgentFacts> = {}): Agent
 function session(state: State, sid: string, ts: number): SessionFacts {
   let s = state.sessions.get(sid);
   if (!s) {
-    s = { sid, cwd: null, transcriptPath: null, firstSeen: ts, ended: false, foreman: 'off', board: [],
+    s = { sid, cwd: null, transcriptPath: null, firstSeen: ts, ended: false, foreman: 'off', codex: 'off', codexModels: new Map(), board: [],
       agents: new Map([['main', newAgent('main', ts)]]), bindings: new Map(), stages: new Map(), leave: new Map(), holds: new Map(), pairs: new Map(), context: null, connectors: new Map() };
     state.sessions.set(sid, s);
   }

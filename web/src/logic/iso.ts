@@ -88,10 +88,11 @@ export const isoProj = (v: IsoView, x: number, y: number, z: number): [number, n
 
 /** A desk's name tag at text scale k (screen px: x its centre, y its top), over the monitor like flat's over the desk.
  *  A hot one (`hot`: its height in text px, 19 with its tool line, 10 without) ends 22 px over the flame's base, 2 over
- *  the flame, so the flame shows under it at either height. */
-export function isoDeskTag(l: Layout, seat: Pt, k: number, hot: number | null = null): [number, number] {
-  const v = isoView(l.cols, l.rows), s = toWorld(seat);
-  return [isoProj(v, s.x, s.y - 1, 0)[0], isoProj(v, s.x, s.y - 1.3, 29)[1] - (hot === null ? 18 : 22 + hot * k)];
+ *  the flame, so the flame shows under it at either height. A Codex one (`codex`) ends 9 px over its anchor, clear of the
+ *  sitter's head disc at every text scale; the higher of that and the hot one wins. */
+export function isoDeskTag(l: Layout, seat: Pt, k: number, hot: number | null = null, codex = false): [number, number] {
+  const v = isoView(l.cols, l.rows), s = toWorld(seat), a = isoProj(v, s.x, s.y - 1.3, 29)[1], y = a - (hot === null ? 18 : 22 + hot * k);
+  return [isoProj(v, s.x, s.y - 1, 0)[0], codex ? Math.min(y, a - 9 - 19 * k) : y];
 }
 
 /** A work desk's screen box, an upper bound: its top and monitor (components/office/iso.ts workDesk: ±1 × ±0.45 tiles,

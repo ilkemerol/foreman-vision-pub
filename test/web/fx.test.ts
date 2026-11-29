@@ -48,6 +48,12 @@ test('overworkMin: counts the current working stretch, not the whole life (resum
   assert.equal(overworkMin(agent({ startedAt: 0, activeSince: 2000, stageSince: 0 }), 15 * MINUTE), 14);
   assert.equal(overworkMin(agent({ stage: 'spawning', startedAt: 0 }), 15 * MINUTE), 15);
 });
+test('overworkMin: a Codex job keeps counting after the rescue agent stopped', () => {
+  const job = agent({ role: 'agent', stage: 'running', startedAt: 0, endedAt: MINUTE,
+    activeTools: [{ id: 'codex-job:7f3a', name: 'codex', label: 'job 7f3a', at: MINUTE }] });
+  assert.equal(overworkMin(job, 11 * MINUTE), 11);
+  assert.equal(overworkMin({ ...job, activeTools: [] }, 11 * MINUTE), null);   // today: the count stops at endedAt
+});
 test('glowHalf: the light ellipse in 2 px steps — rows in pairs, even half widths, narrowing outward, none past b', () => {
   for (const [a, b] of [[29, 14], [30, 15], [21, 10], [12, 6], [12, 7]]) {
     const ws = Array.from({ length: 2 * b + 1 }, (_, i) => glowHalf(a, b, i - b));

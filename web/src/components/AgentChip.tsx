@@ -3,12 +3,15 @@ import type { AgentView, Stage } from '../../../shared/types.ts';
 import { t, whyText } from '../logic/i18n.ts';
 import { toolName } from '../logic/labels.ts';
 import { badgeText, colorOf } from '../logic/model.ts';
+import { engineOf } from '../logic/engine-art.ts';
+import { engineIcon } from './office/engines.ts';
 
 const ICON: Partial<Record<Stage, string>> = { waiting: '!', verifying: '🔍', done: '✓', failed: '✗' };
 
 /** One agent as a DOM card; the stage class carries its look. */
 export function AgentChip({ a, selected, onClick, style, hot, slot }: { a: AgentView; selected: boolean; onClick: () => void; style?: CSSProperties; hot?: number | null; slot?: boolean }) {
   const tool = a.activeTools[0];
+  const e = engineOf(a);
   const text = tool ? `${toolName(tool.name)}${tool.label ? `: ${tool.label}` : ''}` : slot ? t('chip.noTool') : null;
   return (
     <button
@@ -25,6 +28,8 @@ export function AgentChip({ a, selected, onClick, style, hot, slot }: { a: Agent
       {ICON[a.stage] && <span className="icon">{ICON[a.stage]}</span>}
       {/* slot (Kanban): a fixed bottom row, faint text between tools, so the card never changes height; keyed by text, so each change fades in */}
       {text && <span className={`tool${tool ? '' : ' none'}`}><span key={text}>{text}</span></span>}
+      {/* the engine row; .slot keeps the right side free for a model name later */}
+      {slot && <span className="erow"><img src={engineIcon(e)} width={13} height={13} alt="" />{e === 'codex' ? 'Codex' : 'Claude'}<span className="slot" /></span>}
     </button>
   );
 }

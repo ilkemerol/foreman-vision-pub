@@ -1,4 +1,4 @@
-import type { AgentView } from '../../../../shared/types.ts';
+import type { AgentView, CodexState } from '../../../../shared/types.ts';
 import type { Trip } from '../../logic/coffee.ts';
 import type { FireFrame } from '../../logic/fire.ts';
 import type { VisitPose } from '../../logic/corner.ts';
@@ -73,6 +73,7 @@ export interface Frame { scene: Scene; agents: Map<string, AgentView>; walkers: 
   // `coins`: each agent's pile (logic/coins.ts), drawn from Pile.desk
   coins: Piles;
   ambient: { date: Date; calm: boolean };
+  codex: CodexState;   // the session's Codex state: the wall's Codex painting
   // the server room's fire while it runs, or the soot it left; absent: none
   fire?: FireFrame;
 }

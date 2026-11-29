@@ -1,8 +1,9 @@
 import type { AgentView, Badge, Reason, SessionView, Snapshot, Stage } from '../shared/types.ts';
-import { BOARD_GRACE_MS, DONE_STAY_MS } from '../shared/types.ts';
+import { BOARD_GRACE_MS, CODEX_TYPE, DONE_STAY_MS } from '../shared/types.ts';
 import type { AgentFacts, BoardRow, SessionFacts, State } from './reducer.ts';
 
 const ALERT_NOTE = /^(needs-decision|blocked)\b/; // needs-agent / needs-info are the foreman's job
+const CODEX_JOB = /^codex job (\S+)/;   // foreman's note while a Codex job runs in the background
 // done/failed "-" rows are from before the spool; a waiting "-" row is a decision before the spawn (its placeholder waits)
 const OPEN_ROW = new Set(['queued', 'running']);
 const LIVE_ROW = new Set(['queued', 'running', 'verifying']);   // an unbound live row holds every clock
@@ -35,7 +36,7 @@ function sessionView(s: SessionFacts, now: number): Omit<SessionView, 'hiddenAt'
   return {
     sid: s.sid, cwd: s.cwd,
     project: s.cwd?.split(/[\\/]/).filter(Boolean).pop() ?? s.sid.slice(0, 8),
-    firstSeen: s.firstSeen, ended: s.ended, foreman: s.foreman,
+    firstSeen: s.firstSeen, ended: s.ended, foreman: s.foreman, codex: s.foreman === 'off' ? 'off' : s.codex,
     waitingCount: agents.filter(a => a.alert).length, agents, context: s.context,
     connectors: [...s.connectors.values()].sort((a, b) => a.at - b.at || (a.server < b.server ? -1 : 1)),
   };
@@ -186,25 +187,33 @@ function agentView(s: SessionFacts, a: AgentFacts, row: BoardRow | undefined): U
   const reasons: Reason[] = [];
   if (a.hook === 'waiting' && a.waitReason) reasons.push(a.waitReason);
   if (boardWaiting && row.note) reasons.push({ kind: 'note', text: row.note });
+  const type = row?.type ?? a.type, job = codexJob(type, row);
+  if (job) { stage = 'running'; reasons.length = 0; }
   return {
     id: a.id, key: a.toolUseId ?? a.id, parentId: a.parentId,   // a pending agent carries its tool_use_id too
     role: isMain ? (s.foreman === 'off' ? 'main' : 'foreman') : 'agent',
-    type: row?.type ?? a.type,
+    type,
     label: row?.job ?? a.description ?? a.type,
     stage, reasons,
-    alert: (a.hook === 'waiting' && a.alert) || (boardWaiting && ALERT_NOTE.test(row.note)),
+    alert: !job && ((a.hook === 'waiting' && a.alert) || (boardWaiting && ALERT_NOTE.test(row.note))),
     badges, note: row?.note || null,
-    activeTools: a.activeTools.map(t => ({ ...t })),
+    activeTools: job ? [{ id: `codex-job:${job}`, name: 'codex', label: `job ${job}`, at: a.endedAt ?? a.startedAt }] : a.activeTools.map(t => ({ ...t })),
     recentTools: a.recentTools,
-    model: a.model, tokens: a.tokens, startedAt: a.startedAt, endedAt: a.endedAt, activeSince: a.activeSince, breaks: a.breaks,
+    // a Codex agent's own model is the rescue wrapper's (Claude): show its Codex task's instead, none if unknown
+    model: type === CODEX_TYPE ? s.codexModels.get(a.id) ?? null : a.model, tokens: a.tokens, startedAt: a.startedAt, endedAt: a.endedAt, activeSince: a.activeSince, breaks: a.breaks,
   };
+}
+
+/** The job id when a Codex agent's waiting row is its running Codex job, else null. */
+function codexJob(type: string, row: BoardRow | undefined): string | null {
+  return type === CODEX_TYPE && row?.stage === 'waiting' ? CODEX_JOB.exec(row.note)?.[1] ?? null : null;
 }
 
 /** A board row with no live agent behind it: not spawned yet ("-") or from before the spool. */
 function placeholder(r: BoardRow): Unstamped {
-  const waiting = r.stage === 'waiting';
+  const job = codexJob(r.type, r), waiting = r.stage === 'waiting' && !job;   // a running Codex job: no reason, no tool
   return {
-    id: 'board:' + r.n, key: 'board:' + r.n, parentId: 'main', role: 'placeholder', type: r.type, label: r.job, stage: r.stage,
+    id: 'board:' + r.n, key: 'board:' + r.n, parentId: 'main', role: 'placeholder', type: r.type, label: r.job, stage: job ? 'running' : r.stage,
     reasons: waiting && r.note ? [{ kind: 'note', text: r.note }] : [], alert: waiting && ALERT_NOTE.test(r.note), badges: [], note: r.note || null,
     activeTools: [], recentTools: [], model: null, tokens: 0, startedAt: 0, endedAt: null, activeSince: null, breaks: [],
   };

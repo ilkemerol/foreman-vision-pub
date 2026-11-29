@@ -1,5 +1,6 @@
 // Foreman corner: the context gauge's rule and timeline, the corner's geometry; pure, no DOM.
 import type { AgentView, ContextUse } from '../../../shared/types.ts';
+import { wallSlots } from './engine-art.ts';
 import { pathLen, pointAt } from './fx.ts';
 import { t } from './i18n.ts';
 import { keepInside } from './labels.ts';
@@ -46,23 +47,32 @@ const WALL_DECOR: [string, number, number][] = [['BOOKSHELF', 24, 14], ['WHITEBO
 export interface Piece { name: string; x: number; y: number }   // name 'win': topDecor's procedural window, its box x − 1..x + 23, y 5..27
 
 /** topDecor's main office part as data: the pieces that fit (x + w ≤ main.x1 − 2), then a window and a hanging plant
- *  (at x + 4) by turns every 40 px; any piece within 2 px of cornerSpots(l).clock is left out. Then
- *  windows in every gap at least a window's box (24 px) wide between the main office's left edge, the pieces
- *  kept, the clock (2 px round it) and main.x1 − 2: one per 40 px, the row centred in its gap. */
+ *  (at x + 4) by turns every 40 px; any piece within 2 px of the keep-out (cornerSpots(l).clock and wallSlots' plaques,
+ *  y 5..22; Codex state never counts) is left out. Then windows in every gap at least a
+ *  window's box (24 px) wide between the main office's left edge, the pieces kept, the keep-out (2 px round it) and
+ *  main.x1 − 2: one per 40 px, the row centred in its gap. No window yet: the first piece right of the keep-out goes
+ *  and the gaps are filled again (38×20 only). */
 export function mainWallDecor(l: Layout, size: (name: string) => { w: number; h: number }): Piece[] {
-  const m = l.rooms.main.x1, c = cornerSpots(l).clock;
+  const m = l.rooms.main.x1, c = cornerSpots(l).clock, w = wallSlots(c, m);
+  const k = { x0: c.x0, y0: Math.min(c.y0, 5), x1: (w.codex ?? w.claude).x + 17, y1: Math.max(c.y1, 22) };
   const out: Piece[] = WALL_DECOR.filter(([n, x]) => x + size(n).w <= m - 2).map(([name, x, y]) => ({ name, x, y }));
   for (let x = Math.max(0, ...out.map(p => p.x + size(p.name).w)) + 8, i = 0; x + 24 <= m; x += 40, i++) out.push(i % 2 ? { name: 'HANGING_PLANT', x: x + 4, y: 0 } : { name: 'win', x, y: 5 });
   const box = (p: Piece): Rect => p.name === 'win' ? { x0: p.x - 1, y0: 5, x1: p.x + 23, y1: 27 } : { x0: p.x, y0: p.y, x1: p.x + size(p.name).w, y1: p.y + size(p.name).h };
-  const kept = out.filter(p => { const r = box(p); return !(r.x0 < c.x1 + 2 && c.x0 - 2 < r.x1 && r.y0 < c.y1 + 2 && c.y0 - 2 < r.y1); });
-  const spans = [...kept.map(box), { x0: c.x0 - 2, x1: c.x1 + 2 }, { x0: m - 2, x1: m - 2 }].sort((a, b) => a.x0 - b.x0);
-  let from = l.rooms.main.x0;
-  for (const s of spans) {
-    const gap = s.x0 - from, n = gap >= 24 ? Math.floor((gap - 24) / 40) + 1 : 0, x = from + Math.floor((gap - 24 - (n - 1) * 40) / 2) + 1;
-    for (let i = 0; i < n; i++) kept.push({ name: 'win', x: x + i * 40, y: 5 });
-    from = Math.max(from, s.x1);
-  }
-  return kept;
+  const kept = out.filter(p => { const r = box(p); return !(r.x0 < k.x1 + 2 && k.x0 - 2 < r.x1 && r.y0 < k.y1 + 2 && k.y0 - 2 < r.y1); });
+  const fill = (ps: Piece[]): Piece[] => {
+    const res = [...ps], spans = [...ps.map(box), { x0: k.x0 - 2, x1: k.x1 + 2 }, { x0: m - 2, x1: m - 2 }].sort((a, b) => a.x0 - b.x0);
+    let from = l.rooms.main.x0;
+    for (const s of spans) {
+      const gap = s.x0 - from, n = gap >= 24 ? Math.floor((gap - 24) / 40) + 1 : 0, x = from + Math.floor((gap - 24 - (n - 1) * 40) / 2) + 1;
+      for (let i = 0; i < n; i++) res.push({ name: 'win', x: x + i * 40, y: 5 });
+      from = Math.max(from, s.x1);
+    }
+    return res;
+  };
+  const res = fill(kept);
+  if (res.some(p => p.name === 'win')) return res;
+  const next = kept.filter(p => p.x >= k.x1).sort((a, b) => a.x - b.x)[0];
+  return fill(kept.filter(p => p !== next));
 }
 
 /** The chair → behind the desk, left → down to the box's right side. */

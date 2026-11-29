@@ -22,6 +22,8 @@ import { serverRacks } from '../../logic/fire.ts';
 import { chatClouds, drawCloud } from './chat.ts';
 import { coinItems, flatSpots } from './coins.ts';
 import { drawClock, drawGaugeBox } from './corner.ts';
+import { drawHead, wallPieces as enginePieces } from './engines.ts';
+import { headLogo } from '../../logic/engine-art.ts';
 import { drawCourier, drawLetter, handAt } from './couriers.ts';
 import { catTag, chargerLeds, drawCat, drawCharger, drawEater, drawFood, drawMat, drawRobot, drawWater, robotLed } from './pets.ts';
 import { bowlsOf } from '../../logic/decor.ts';
@@ -305,6 +307,8 @@ function draw(g: CanvasRenderingContext2D, f: Frame): { labels: Label[]; hits: H
   g.drawImage(bake(l, f.theme), 0, 0);
   const c = cornerSpots(l, f.textK), v = f.corner.visit;
   drawClock(g, c.clock.x0, c.clock.y0, new Date());   // over the baked wall, behind the foreman
+  const plaques = enginePieces(c.clock, l.rooms.main.x1, f.codex);   // the engine plaques right of the clock
+  for (const p of plaques) g.drawImage(p.art, p.x, p.y);
   // the sky in every window (its bars over it) and the top wall's hanging plants, over the baked
   // wall; a window's sky x wraps round the sky's width, so a far window gets clouds and birds too
   const glass = windowGlass(l, size);
@@ -317,6 +321,8 @@ function draw(g: CanvasRenderingContext2D, f: Frame): { labels: Label[]; hits: H
   const char = (id: string, p: Place, w: Walker, col: number, row: number, x: number, y: number, flip = false, z = y) => {
     const alpha = p.alpha * Math.min(1, 0.2 + (now - w.bornAt) / 600);
     items.push({ z, d: () => drawChar(g, img(`char_${p.sprite}`), col, row, x, y, flip, alpha) });
+    const a = f.agents.get(id);
+    if (a && headLogo(a)) post.push(() => drawHead(g, p.sprite, col, row, x, y, false));
     if (id === f.selectedId) sel = { x, y };
   };
   // a Waiting room / Done lounge agent out for coffee: walking, pouring with its back turned, then
@@ -536,6 +542,7 @@ function draw(g: CanvasRenderingContext2D, f: Frame): { labels: Label[]; hits: H
       const d = l.desks[p.desk!], hot = overworkMin(a, f.serverNow);
       const act = idle.get(id) ?? null, cell = seatedCell(p.sprite, true, frameOf(p.pose, 'up', now).col, 1, act);
       items.push({ z: y, d: () => drawCell(g, cell, x, y, p.alpha * Math.min(1, 0.2 + (now - w.bornAt) / 600)) });
+      if (headLogo(a)) post.push(() => drawHead(g, p.sprite, cell.sx / 16, cell.sy / 32, x, y, cell.h === 40));
       if (id === f.selectedId) sel = { x, y };
       if (hot !== null) {   // the light on the floor under the desk's front edge, the flames on the monitor over everything
         hotDesks.push(p.desk!);   // its floor light stays cut out of the night
@@ -651,8 +658,9 @@ function draw(g: CanvasRenderingContext2D, f: Frame): { labels: Label[]; hits: H
     const box = c.box, leds: Pt[] = [l.stations.wait, l.stations.done].map(st => ({ x: st.x + 11, y: st.y + 11 }));
     if (charge !== 'out') leds.push(...chargerLeds(unit), robotLed(dock.x, dock.y));   // the charger's and the docked robot's LEDs
     const lightsIn: LightsIn = { glass, screens, lamps: lampsOn, hot: hotDesks, burns, clock: c.clock, gauge: { x0: box.x0 + 2, y0: box.y0 + 6, x1: box.x0 + 14, y1: box.y0 + 29 }, racks, leds,
+      plaques: plaques.map(p => ({ x0: p.x, y0: p.y, x1: p.x + 17, y1: p.y + 17 })),
       boardLit: lit, evening: ph.lamps, floorLamps: [{ r: sofaLamp, room: 'wait' }, ...decorOf(l).filter(p => p.name === 'lamp').map(p => ({ r: p, room: p.room }))] };
-    const key = [l.key, +ph.lamps, screens.join(','), lampsOn.join(','), hotDesks.join(','), burns.map(b => `${b.pt.x},${b.pt.y}`).join(';'), robot.moving, +lit].join('|');
+    const key = [l.key, +ph.lamps, screens.join(','), lampsOn.join(','), hotDesks.join(','), burns.map(b => `${b.pt.x},${b.pt.y}`).join(';'), robot.moving, +lit, plaques.length].join('|');
     applyNight(g, ph.dark, nightLayers(l.w, l.h, key, (m, gl) => cutFlat(m, gl, flatLights(l, lightsIn))));
   }
   post.forEach(p => p());

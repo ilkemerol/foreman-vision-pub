@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { band, canVisit, cornerSpots, ctxPct, DROP, freeSpot, GAP_MS, gaugeColor, gaugeText, mainWallDecor, RISE, seedGauge, stepGauge, visitMs, visitPath, visitPose, WORK, type Gauge } from '../../web/src/logic/corner.ts';
 import { pathLen } from '../../web/src/logic/fx.ts';
-import { officeLayout, queueSpot, type Fit, type Pt, type Rect } from '../../web/src/logic/layout.ts';
+import { wallSlots } from '../../web/src/logic/engine-art.ts';
+import { officeLayout, queueSpot, type Fit, type Layout, type Pt, type Rect } from '../../web/src/logic/layout.ts';
 import { outside, route, SPEED, syncWalkers, type Walker } from '../../web/src/logic/motion.ts';
 import { officeScene } from '../../web/src/logic/scene.ts';
 import { agent } from './fake.ts';
@@ -167,8 +168,10 @@ const SIZE: Record<string, { w: number; h: number }> = {   // web/public/pixel-a
   HANGING_PLANT: { w: 16, h: 32 }, DOUBLE_BOOKSHELF: { w: 32, h: 32 },
 };
 test('mainWallDecor: the minimum office shows the default wall; no piece comes within 2 px of the clock for a main office of 12–20 tiles', () => {
-  // a window in the gap between the two paintings
-  assert.deepEqual(mainWallDecor(MIN, n => SIZE[n]).map(p => [p.name, p.x]), [['BOOKSHELF', 24], ['WHITEBOARD', 56], ['LARGE_PAINTING', 120], ['SMALL_PAINTING', 176], ['win', 153]]);
+  // a window between the Claude plaque and the small painting (LARGE_PAINTING@120 is in the keep-out)
+  assert.deepEqual(mainWallDecor(MIN, n => SIZE[n]).map(p => [p.name, p.x]), [['BOOKSHELF', 24], ['WHITEBOARD', 56], ['SMALL_PAINTING', 176], ['win', 147]]);
+  assert.deepEqual(mainWallDecor(GRID.get('36x19')!, n => SIZE[n]).map(p => [p.name, p.x]),
+    [['BOOKSHELF', 24], ['WHITEBOARD', 56], ['SMALL_PAINTING', 176], ['HANGING_PLANT', 200], ['win', 151]]);
   const mains = new Set<number>();
   for (let s = 1; s <= 2.5; s += 0.01) {
     const l = officeLayout(fit(Math.round(1114 * s), Math.round(589 * s))), c = cornerSpots(l).clock;
@@ -194,6 +197,49 @@ test('mainWallDecor: windows only in the gaps, never over another piece; every m
     }
     for (const p of d.filter(p => p.name === 'win')) assert.ok(p.x - 1 >= l.rooms.main.x0, `${l.key}: window off the main office`);
   }
+});
+
+/** Every grid the s 1…3.3 sweep reaches, by key (its first layout). */
+const GRID = new Map<string, Layout>();
+for (let s = 1; s <= 3.3; s += 0.01) { const l = officeLayout(fit(Math.round(1114 * s), Math.round(589 * s))); if (!GRID.has(l.key)) GRID.set(l.key, l); }
+const pieceBox = (p: { name: string; x: number; y: number }): Rect => p.name === 'win' ? { x0: p.x - 1, y0: 5, x1: p.x + 23, y1: 27 } : { x0: p.x, y0: p.y, x1: p.x + SIZE[p.name].w, y1: p.y + SIZE[p.name].h };
+/** The clock and the wall slots' box, 2 px round it. */
+const keepOut = (l: Layout): Rect => {
+  const c = cornerSpots(l).clock, w = wallSlots(c, l.rooms.main.x1);
+  return { x0: c.x0 - 2, y0: Math.min(c.y0, 5) - 2, x1: (w.codex ?? w.claude).x + 17 + 2, y1: Math.max(c.y1, 22) + 2 };
+};
+const FIXED: [string, number, number][] = [['BOOKSHELF', 24, 14], ['WHITEBOARD', 56, 0], ['LARGE_PAINTING', 120, 0], ['SMALL_PAINTING', 176, 0],
+  ['HANGING_PLANT', 200, 0], ['DOUBLE_BOOKSHELF', 224, 2], ['HANGING_PLANT', 252, 0], ['SMALL_PAINTING', 376, 0], ['HANGING_PLANT', 396, 0]];   // corner.ts WALL_DECOR
+
+test('mainWallDecor: no piece within 2 px of the wall slots', () => {
+  for (const l of GRID.values()) for (const p of mainWallDecor(l, n => SIZE[n])) assert.ok(!meet(pieceBox(p), keepOut(l)), `${l.key}: ${p.name}@${p.x} touches the slots`);
+});
+
+test('mainWallDecor: fixed pieces off the slots stay; only main.x1 240 (38×20 and its kin) drops its small painting', () => {
+  for (const l of GRID.values()) {
+    const d = mainWallDecor(l, n => SIZE[n]), m = l.rooms.main.x1;
+    for (const [name, x, y] of FIXED) {
+      if (x + SIZE[name].w > m - 2 || meet(pieceBox({ name, x, y }), keepOut(l)) || (m === 240 && name === 'SMALL_PAINTING' && x === 176)) continue;
+      assert.ok(d.some(p => p.name === name && p.x === x && p.y === y), `${l.key}: ${name}@${x} moved or gone`);
+    }
+  }
+  assert.deepEqual(mainWallDecor(GRID.get('52x27')!, n => SIZE[n]).map(p => [p.name, p.x]),
+    [['BOOKSHELF', 24], ['WHITEBOARD', 56], ['DOUBLE_BOOKSHELF', 224], ['HANGING_PLANT', 252], ['win', 276], ['win', 106]]);
+});
+
+test('mainWallDecor: smallest and largest grid: the smallest keeps the Claude slot only, the largest both', () => {
+  const c = cornerSpots(MIN).clock, w = wallSlots(c, MIN.rooms.main.x1);
+  assert.equal(MIN.rooms.main.x1, 208);
+  assert.equal(w.codex, null);
+  assert.equal(keepOut(MIN).x1 - 2, c.x1 + 21);
+  const big = officeLayout(fit(Math.round(1114 * 3.3), Math.round(589 * 3.3))), b = wallSlots(cornerSpots(big).clock, big.rooms.main.x1);
+  assert.ok(b.codex && b.codex.x + 17 <= big.rooms.main.x1 - 2, `${big.key}: no Codex slot`);
+});
+
+test('mainWallDecor: 38×20 drops the small painting for its window', () => {
+  const l = GRID.get('38x20')!;
+  assert.equal(l.rooms.main.x1, 240);
+  assert.deepEqual(mainWallDecor(l, n => SIZE[n]).map(p => [p.name, p.x]), [['BOOKSHELF', 24], ['WHITEBOARD', 56], ['HANGING_PLANT', 200], ['win', 167]]);
 });
 
 test('freeSpot: the first spot whose label box meets nothing, checked where the overlay keeps it; the first when none is free', () => {

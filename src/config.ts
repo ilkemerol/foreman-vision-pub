@@ -13,6 +13,7 @@ export interface Config {
   portFile?: string;    // the serving port for hook/fv-ask.sh: cli serve writes it, the hook reads it
   foremanSkill?: string; // a cloned foreman's SKILL.md, the source of its version
   pluginsFile?: string;  // Claude Code's plugin registry: the plugin foreman's folder; neither, foreman shows as not installed
+  codexConfig?: string;  // Codex's config.toml: a Codex task's default model
 }
 
 /** Value of `--key value` in argv; a `--key` as the last argument is an error. */
@@ -46,6 +47,7 @@ export function loadConfig(argv: string[], env: NodeJS.ProcessEnv = process.env)
     portFile: join(base, 'foreman-vision', 'port'),
     foremanSkill: join(base, 'skills', 'foreman', 'SKILL.md'),
     pluginsFile: join(base, 'plugins', 'installed_plugins.json'),
+    codexConfig: join(env.CODEX_HOME ?? join(homedir(), '.codex'), 'config.toml'),
   };
 }
 

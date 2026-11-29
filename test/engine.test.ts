@@ -63,6 +63,44 @@ test('board and mode files feed the session; unchanged files are not re-applied'
   assert.equal(s.board, rows); // same array: nothing re-applied
 });
 
+test('codex file feeds the session; rewrite, delete, unchanged', () => {
+  const { dirs, spool, engine } = setup();
+  spool('SessionStart');
+  writeFileSync(join(dirs.stateDir, 'active-s1'), 'on');
+  const file = join(dirs.stateDir, 'codex-s1.json');
+  const write = (state: string) => writeFileSync(file, JSON.stringify({ codex_mode: 'on', breaker: { state }, codex_write: true }));
+  write('available');
+  engine.scan(0);
+  const s = engine.state.sessions.get('s1')!;
+  assert.equal(s.codex, 'on');
+  const rows = s.board;
+  engine.scan(0);
+  assert.equal(s.board, rows); // same array: unchanged files are not re-applied
+  write('cooling_down');
+  engine.scan(0);
+  assert.equal(s.codex, 'dim');
+  unlinkSync(file);
+  engine.scan(0);
+  assert.equal(s.codex, 'off');
+});
+
+test('codex tasks: the Codex config default fills a "default" request; a missing config.toml shows "default"', () => {
+  const { dirs, spool } = setup();
+  const codexConfig = join(dirs.stateDir, '..', 'config.toml');
+  const engine = createEngine({ ...dirs, codexConfig });
+  spool('SessionStart');
+  spool('SubagentStart', { agent_id: 'C1', agent_type: 'codex:codex-rescue' });
+  writeFileSync(join(dirs.stateDir, 'active-s1'), 'on');
+  writeFileSync(join(dirs.stateDir, 'codex-s1.json'), JSON.stringify({ codex_mode: 'on',
+    tasks: { k1: { executor: 'codex', effort: 'xhigh', model_requested: 'default', agent_id: 'C1' } } }));
+  const model = () => engine.state.sessions.get('s1')!.codexModels.get('C1');
+  engine.scan(0);
+  assert.equal(model(), 'default · xhigh');
+  writeFileSync(codexConfig, 'model = "gpt-6.2-astra"\n');
+  engine.scan(0);
+  assert.equal(model(), 'gpt-6.2-astra · xhigh');
+});
+
 test('transcripts: model and tokens = the latest usage total, as the CLI shows it; a later scan without usage keeps it', () => {
   const { transcript, spool, engine } = setup();
   spool('SessionStart');

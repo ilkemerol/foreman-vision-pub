@@ -24,6 +24,8 @@ import { serverRacks } from '../../logic/fire.ts';
 import { chatClouds, drawCloud } from './chat.ts';
 import { coinItems, isoSpots } from './coins.ts';
 import { drawClock } from './corner.ts';
+import { drawHead, wallPieces } from './engines.ts';
+import { headLogo } from '../../logic/engine-art.ts';
 import { drawCourier, drawLetter, handAt } from './couriers.ts';
 import { ambulance, BOARD_OFF, BOARD_SCREEN_H, bubbleLabel, deskScreen, dirOf, dizzy, doneCheck, drawChar, drawLying, fireGlow, FLAME, flick, iconAt, lot, mug, ring, seatedDesks, seedOf, smoke, sparks, tagLabel, wind } from './flat.ts';
 import { catTag, CHARGER_LED, chargerUnit, drawCat, drawEater, drawFood, drawRobot, drawWater, MAT, robotLed } from './pets.ts';
@@ -431,6 +433,9 @@ function draw(g: G, f: Frame): { labels: Label[]; hits: Hit[]; bodies: Body[] } 
   const clockX = cornerSpots(l).clock.x0, cv = f.corner.visit, [wx, wy] = P(0, 0, WALL_H - 4), cg = (clk ??= mk(26, 12)).getContext('2d')!;
   cg.clearRect(0, 0, 26, 12); drawClock(cg, 0, 0, new Date());
   for (let j = 0; j < 26; j++) g.drawImage(clk, j, 0, 1, 12, wx + clockX + j, wy + Math.floor((clockX + j) / 2) + 8, 1, 12);
+  // the engine plaques beside the clock, sheared as it is (their flat y in place of its + 8)
+  const plaques = wallPieces(cornerSpots(l).clock, l.rooms.main.x1, f.codex);
+  for (const { art, x, y } of plaques) for (let j = 0; j < 17; j++) g.drawImage(art, j, 0, 1, 17, wx + x + j, wy + Math.floor((x + j) / 2) + y, 1, 17);
   // the local clock and prefers-reduced-motion (`rm`: `calm` names the still labels below)
   const date = f.ambient.date, rm = f.ambient.calm, ph = phase(date), skyT = rm ? 0 : date.getTime();
   // the sky painted flat per window, then sheared onto its wall a pixel column at a time: the
@@ -458,6 +463,8 @@ function draw(g: G, f: Frame): { labels: Label[]; hits: Hit[]; bodies: Body[] } 
   const char = (id: string, p: Place, w: Walker, col: number, row: number, at: Pt, flip = false, lift = 0, bias = 0): [number, number] => {
     const alpha = p.alpha * Math.min(1, 0.2 + (now - w.bornAt) / 600), [sx, sy] = S(at), y = sy - lift;
     items.push({ z: D(at) + bias, d: () => drawChar(g, img(`char_${p.sprite}`), col, row, sx, y, flip, alpha) });
+    const a = f.agents.get(id);
+    if (a && headLogo(a)) post.push(() => drawHead(g, p.sprite, col, row, sx, y, false));   // after the frame
     if (id === f.selectedId) sel = { x: sx, y };
     sprites.push({ x0: sx - 8, y0: y - 37, x1: sx + 8, y1: y });
     return [sx, y];
@@ -466,12 +473,14 @@ function draw(g: G, f: Frame): { labels: Label[]; hits: Hit[]; bodies: Body[] } 
   const seatedChar = (id: string, p: Place, w: Walker, cell: Cell, at: Pt, lift: number): [number, number] => {
     const alpha = p.alpha * Math.min(1, 0.2 + (now - w.bornAt) / 600), [sx, sy] = S(at), y = sy - lift;
     items.push({ z: D(at), d: () => drawCell(g, cell, sx, y, alpha) });
+    const a = f.agents.get(id);
+    if (a && headLogo(a)) post.push(() => drawHead(g, p.sprite, cell.sx / 16, cell.sy / 32, sx, y, cell.h === 40));
     if (id === f.selectedId) sel = { x: sx, y };
     sprites.push({ x0: sx - 8, y0: y - 37 - (cell.h - 32), x1: sx + 8, y1: y });
     return [sx, y];
   };
   const deskW =(d: { seat: Pt }) => { const s = toWorld(d.seat); return { x: s.x, y: s.y - 1 }; };   // the desk one tile behind its chair
-  const deskTag = (d: { seat: Pt }, hot: boolean) => isoDeskTag(l, d.seat, f.textK, hot ? 19 : null);   // a tag with its pill ~19 text px
+  const deskTag = (d: { seat: Pt }, hot: boolean, codex = false) => isoDeskTag(l, d.seat, f.textK, hot ? 19 : null, codex);   // a tag with its pill ~19 text px; codex: over its sitter's head mark
 
   /** A work room's floor diamond on screen (its regionAt tiles), as fireGlow's row span. */
   const floorSpan = (id: RoomId) => {
@@ -488,7 +497,7 @@ function draw(g: G, f: Frame): { labels: Label[]; hits: Hit[]; bodies: Body[] } 
     const end = pointAt(x.path, x.len), [ex, ey] = S(end, 12);   // where the stretcher waits
     if (t < ft.stand) {
       const [sx, sy] = char(id, p, w, frameOf('type', 'up', now).col, 1, seat, false, LIFT_SIT);
-      tag(id, a, ...deskTag(d, false), true);
+      tag(id, a, ...deskTag(d, false, headLogo(a)), true);
       hits.push(rect(id, sx, sy, D(seat)));
     } else if (t < ft.fall) {   // up into the aisle in 180 ms, then it sways
       const up = t < ft.stand + 180, bx = up ? seat.x : seat.x + Math.round(Math.sin(t / 90) * 1.5), by = up ? seat.y + (t - ft.stand) / 18 : ly;
@@ -747,7 +756,7 @@ function draw(g: G, f: Frame): { labels: Label[]; hits: Hit[]; bodies: Body[] } 
         post.push(() => { flameRow(g, P, dw.x - 0.42, dw.x + 0.38, dw.y - 0.22, 27, now, sd, 0.8); fireSparks(g, P, dw.x, dw.y, now, sd); });
       } else if (a.stage === 'running') post.push(() => { const [x, y] = P(dw.x, dw.y - 0.2, 31); sparks(g, x, y, seedOf(a.key), now); });
       // an abandoned one's Zz balloon (flat iconAt, top sy − 46) keeps its name (~8 text px tall) above it
-      const zz = a.stage === 'abandoned', [tx, ty] = deskTag(d, hot !== null);
+      const zz = a.stage === 'abandoned', [tx, ty] = deskTag(d, hot !== null, headLogo(a));
       if (hot !== null) flames.set(id, isoFlameBox(l, d.seat));
       if (zz) post.push(() => iconAt(g, 'zz', sx, sy));
       labels.push({ ...tagLabel(id, a, tx, zz ? Math.min(ty, sy - 47 - 8 * f.textK) : ty, false, hot), own: id });
@@ -909,7 +918,7 @@ function draw(g: G, f: Frame): { labels: Label[]; hits: Hit[]; bodies: Body[] } 
   items.sort((p, q) => p.z - q.z).forEach(it => it.d());
   // the night overlay over everything drawn, its lights cut out; rebuilt only when what is lit changes
   if (ph.dark > 0) {
-    const key = [l.key, +ph.lamps, screens.join(','), lampsOn.join(','), hotDesks.join(','), burns.map(b => `${b.pt.x},${b.pt.y}`).join(';'), robot.moving, +boardOn, 'iso'].join('|');
+    const key = [l.key, +ph.lamps, screens.join(','), lampsOn.join(','), hotDesks.join(','), burns.map(b => `${b.pt.x},${b.pt.y}`).join(';'), robot.moving, +boardOn, plaques.length, 'iso'].join('|');
     applyNight(g, ph.dark, nightLayers(v.w, v.h, key, (m, gl) => {
       // a room's floor (its rect's corners on the floor), clipping what lights it
       const clipped = (r: Rect, draw: () => void) => {
@@ -923,6 +932,7 @@ function draw(g: G, f: Frame): { labels: Label[]; hits: Hit[]; bodies: Body[] } 
       for (const w of glass) for (let X = w.x0; X < w.x1; X++) m.fillRect(wx + X, wy + Math.floor(X / 2) + 6, 1, 18);
       for (const { w, at: [bx, by] } of leftGlass) for (let i = 0; i < w; i++) m.fillRect(bx + i, by - Math.ceil(i / 2), 1, 18);
       for (let j = 0; j < 26; j++) m.fillRect(wx + clockX + j, wy + Math.floor((clockX + j) / 2) + 8, 1, 12);
+      for (const { x, y } of plaques) for (let j = 0; j < 17; j++) m.fillRect(wx + x + j, wy + Math.floor((x + j) / 2) + y, 1, 17);   // the lit engine plaques
       const Y = (u: number) => cb.y - 0.6 * u / 16;
       quad(m, P, [[cb.x + 0.45, Y(2), 1], [cb.x + 0.45, Y(14), 1], [cb.x + 0.45, Y(14), 24], [cb.x + 0.45, Y(2), 24]], '#000');
       for (const i of screens) {   // the lit screens on their plane, a faint green glow before them

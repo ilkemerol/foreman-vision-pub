@@ -2,15 +2,16 @@ import { readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import type { SpoolLine } from '../shared/types.ts';
-import { parseBoard, parseMode } from './board.ts';
+import { parseBoard, parseCodex, parseCodexConfig, parseCodexModels, parseMode } from './board.ts';
 import { emptyState, reduce, type SessionFacts, type State } from './reducer.ts';
 import { readNew } from './tail.ts';
 import { registry } from './term.ts';
 import { scanTranscript } from './transcript.ts';
 
 /** abandonMs: the spool ticks at each line's ts (the silence abandon of a replay); without it only tick() does.
- *  sessionsDir: Claude Code's session registry; tick() ends a session whose process is gone (endGone). */
-export interface EngineDirs { spoolDir: string; stateDir: string; abandonMs?: number; sessionsDir?: string }
+ *  sessionsDir: Claude Code's session registry; tick() ends a session whose process is gone (endGone).
+ *  codexConfig: Codex's config.toml, the default model of a Codex task that asked for none. */
+export interface EngineDirs { spoolDir: string; stateDir: string; abandonMs?: number; sessionsDir?: string; codexConfig?: string }
 
 export interface Engine {
   state: State;
@@ -103,13 +104,16 @@ export function createEngine(dirs: EngineDirs): Engine {
   }
 
   function readBoards() {
+    const conf = dirs.codexConfig ? readText(dirs.codexConfig) : null;
     for (const s of state.sessions.values()) {
       const mode = readText(join(dirs.stateDir, `active-${s.sid}`));
       const board = readText(join(dirs.stateDir, `board-${s.sid}`)) ?? '';
-      const seen = `${mode ?? ''}\0${board}`;
+      const codex = readText(join(dirs.stateDir, `codex-${s.sid}.json`));
+      const seen = `${mode ?? ''}\0${board}\0${codex ?? ''}\0${conf ?? ''}`;
       if (boardSeen.get(s.sid) === seen) continue;
       boardSeen.set(s.sid, seen);
-      reduce(state, { kind: 'board', sid: s.sid, foreman: parseMode(mode), rows: parseBoard(board) });
+      reduce(state, { kind: 'board', sid: s.sid, foreman: parseMode(mode), rows: parseBoard(board), codex: parseCodex(codex),
+        codexModels: parseCodexModels(codex, parseCodexConfig(conf)) });
     }
   }
 

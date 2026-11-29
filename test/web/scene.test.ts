@@ -4,7 +4,7 @@ import { cafeSide, doneAisle, doneSeats, officeLayout, queueSpot, sofaSeats, wai
 import { hash } from '../../web/src/logic/model.ts';
 import { blockOrder, deskCells } from '../../web/src/logic/team.ts';
 import { assignDesks, atWork, BURN_HOLD_MS, deskDemand, deskMemory, doneMemory, doneSeating, FAIL_RELEASE_MS, hitAt, keepFloors, officeScene, rememberDone, themeOf, THEMES } from '../../web/src/logic/scene.ts';
-import type { AgentView } from '../../shared/types.ts';
+import { CODEX_TYPE, type AgentView } from '../../shared/types.ts';
 import { agent } from './fake.ts';
 
 const fit = (w: number, h: number, o: Partial<Fit> = {}): Fit => ({ w, h, dpr: 1, demand: 0, sb: 0, ...o });
@@ -358,6 +358,13 @@ test('officeScene: every stage has its place', () => {
   assert.deepEqual([p('board:1').kind, p('board:1').alpha, p('board:1').spot.pt], ['queue', 0.5, queueSpot(0, MIN)]);
   assert.deepEqual([p('board:2').kind, p('board:2').alpha, p('board:2').bubble], ['wait', 0.6, 'alert']);
   assert.equal(places.has('board:3'), false);
+});
+test('officeScene: a stopped agent shown running keeps its desk; a running placeholder stays in the queue', () => {
+  const job = agent({ id: 'c', type: CODEX_TYPE, stage: 'running', endedAt: 5_000,
+    activeTools: [{ id: 'codex-job:7f3a', name: 'codex', label: 'job 7f3a', at: 5_000 }] });
+  const ph = agent({ id: 'board:1', role: 'placeholder', type: CODEX_TYPE, stage: 'running', startedAt: 0 });
+  const { places } = officeScene([job, ph], 6_000, MIN);
+  assert.deepEqual([places.get('c')!.kind, places.get('board:1')!.kind], ['desk', 'queue']);
 });
 test('officeScene: a failed agent past FAIL_RELEASE_MS leaves the office; its desk goes to the next agent', () => {
   const f = agent({ id: 'f', stage: 'failed', startedAt: 1000, stageSince: 2000 });   // f and next: both Library

@@ -163,7 +163,7 @@ button { font: inherit; color: inherit; }
 
 /* one floor's columns, full width and height of the pane (top-aligned, scrolls when taller) */
 .slide > .pane > .kanban { flex: 1; align-self: flex-start; min-height: 100%; margin: 0; }
-.kanban { display: grid; grid-template-rows: auto 1fr; gap: 6px; }
+.kanban { display: grid; grid-template-rows: auto auto 1fr; gap: 6px; }
 .kanban.ended { opacity: .5; }
 .krow { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 6px; }
 .khead .kcol { font-weight: 600; color: var(--dim); background: none; min-height: 0; }
@@ -173,6 +173,15 @@ button { font: inherit; color: inherit; }
 .kanban .chip .tool > span { animation: fade .4s ease; }
 .kanban .chip .tool.none { font-style: italic; opacity: .45; }
 @media (prefers-reduced-motion: reduce) { .kanban .chip .tool > span { animation: none; } }
+/* the card's engine row under the tool row; .slot keeps the right side free */
+.kanban .chip .erow { width: 100%; display: flex; align-items: center; gap: 5px; min-height: 18px; margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--line); font-size: 11px; white-space: nowrap; }
+.kanban .chip .erow img { image-rendering: pixelated; flex: none; }
+.kanban .chip .erow .slot { margin-left: auto; min-width: 0; }
+/* the engines strip above the column heads; a dim Codex looks like the office's dim plaque */
+.kanban .engines { display: flex; gap: 8px; align-items: center; margin: 0 0 6px 4px; font-size: 11px; color: var(--dim); }
+.kanban .engines span { display: inline-flex; gap: 4px; align-items: center; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.kanban .engines img { width: 13px; height: 13px; image-rendering: pixelated; }
+.kanban .engines .dim { filter: grayscale(1); opacity: .55; }
 
 /* one floor at a time: panes slide like an elevator (FloorSlide) */
 .fit, .slide { position: relative; height: 100%; }

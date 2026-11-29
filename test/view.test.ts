@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_GRACE_MS, DONE_STAY_MS, type ForemanMode, type HookPayload } from '../shared/types.ts';
-import { parseBoard, parseMode } from '../src/board.ts';
+import { BOARD_GRACE_MS, DONE_STAY_MS, type CodexState, type ForemanMode, type HookPayload } from '../shared/types.ts';
+import { parseBoard, parseCodex, parseCodexConfig, parseCodexModels, parseMode } from '../src/board.ts';
 import { emptyState, reduce, type State } from '../src/reducer.ts';
 import { toSnapshot } from '../src/view.ts';
 import { officeLayout } from '../web/src/logic/layout.ts';
@@ -9,8 +9,8 @@ import { stretchStart } from '../web/src/logic/model.ts';
 import { assignDesks, deskMemory, officeScene } from '../web/src/logic/scene.ts';
 import { hook } from './helpers.ts';
 
-const board = (st: State, text: string, foreman: ForemanMode = 'on') =>
-  reduce(st, { kind: 'board', sid: 's1', foreman, rows: parseBoard(text) });
+const board = (st: State, text: string, foreman: ForemanMode = 'on', codex?: CodexState, codexModels?: Map<string, string>) =>
+  reduce(st, { kind: 'board', sid: 's1', foreman, rows: parseBoard(text), codex, codexModels });
 const view = (st: State, id: string) => toSnapshot(st, 0).sessions[0].agents.find(a => a.id === id)!;
 const stay = (since: number) => since + DONE_STAY_MS;   // a done agent's latest leave from the Done lounge
 
@@ -22,6 +22,63 @@ test('parseBoard: TSV rows, "-" means no agent yet, bad rows skipped, CRLF ok', 
   assert.equal(parseMode('on'), 'on');
   assert.equal(parseMode('task\n'), 'task');
   assert.equal(parseMode(null), 'off');
+});
+
+test('parseCodex: on, dim or off from the state file', () => {
+  const c = (o: object) => parseCodex(JSON.stringify(o));
+  for (const t of [null, '{', '[]', 'null', '', '{"codex_mode":"off"}', '{"codex_mode":"ON"}']) assert.equal(parseCodex(t), 'off', String(t));
+  assert.equal(c({ codex_mode: 'on', breaker: { state: 'available' }, codex_write: true }), 'on');
+  assert.equal(c({ codex_mode: 'on', breaker: { state: 'available' }, codex_write: null }), 'on');
+  assert.equal(c({ codex_mode: 'on' }), 'on');   // no breaker counts as available
+  assert.equal(c({ codex_mode: 'on', breaker: { state: 'available' }, codex_write: false }), 'dim');
+  for (const state of ['cooling_down', 'probing', 'auth_lost']) assert.equal(c({ codex_mode: 'on', breaker: { state }, codex_write: true }), 'dim', state);
+  assert.equal(c({ codex_mode: 'on', breaker: { state: 'available' }, codex_write: true, disabled_tiers: ['deep'] }), 'on');
+});
+
+test('parseCodexModels: agent_id -> "model · effort"; actual > requested > config default > "default"', () => {
+  const m = (tasks: object, conf: string | null = 'gpt-conf') => parseCodexModels(JSON.stringify({ codex_mode: 'on', tasks }), conf);
+  const t = (o: object) => ({ executor: 'codex', tier: 'deep', status: 'running', ...o });
+  assert.deepEqual([...m({
+    k1: t({ agent_id: 'A1', effort: 'xhigh', model_requested: 'gpt-req', model_actual: 'gpt-act' }),
+    k2: t({ agent_id: 'A2', effort: 'high', model_requested: 'gpt-req', model_actual: 'unknown' }),
+    k3: t({ agent_id: 'A3', effort: 'medium', model_requested: 'default' }),
+    k4: t({ agent_id: 'A4', model_requested: 'gpt-req' }),   // no effort
+    k5: t({ effort: 'low', model_requested: 'gpt-req' }),     // no agent yet: matches nobody
+  })], [['A1', 'gpt-act · xhigh'], ['A2', 'gpt-req · high'], ['A3', 'gpt-conf · medium'], ['A4', 'gpt-req']]);
+  assert.deepEqual([...m({ k: t({ agent_id: 'A1', effort: 'low', model_requested: 'default', model_actual: 'unknown' }) }, null)], [['A1', 'default · low']]);
+  for (const text of [null, '{', '[]', '{"tasks":null}', '{"tasks":[1]}']) assert.equal(parseCodexModels(text, 'x').size, 0, String(text));
+});
+
+test('parseCodexConfig: the top-level model only; missing file or line is null', () => {
+  assert.equal(parseCodexConfig('notify = ["a"]\r\nmodel = "gpt-6.2-astra"\r\nmodel_reasoning_effort = "medium"\n[tui]\nmodel = "other"\n'), 'gpt-6.2-astra');
+  assert.equal(parseCodexConfig("  model='gpt-lit'  # comment\n"), 'gpt-lit');
+  assert.equal(parseCodexConfig('[profiles.x]\nmodel = "gpt-p"\n'), null);
+  assert.equal(parseCodexConfig('model_provider = "openai"\n'), null);
+  assert.equal(parseCodexConfig(null), null);
+});
+
+test('AgentView.model: a Codex agent shows its task\'s Codex model, not the wrapper\'s; no task "—"; Claude unchanged', () => {
+  const st = emptyState();
+  for (const [id, type] of [['C1', 'codex:codex-rescue'], ['C2', 'codex:codex-rescue'], ['G1', 'general-purpose']]) hook(st, 'SubagentStart', { agent_id: id, agent_type: type });
+  for (const id of ['C1', 'C2', 'G1']) reduce(st, { kind: 'transcript', sid: 's1', agentId: id, at: 1, model: 'claude-sonnet-5', tokens: null, context: null });
+  board(st, '', 'on', 'on', new Map([['C1', 'gpt-6.2-astra · xhigh'], ['G1', 'gpt-x']]));
+  assert.deepEqual(['C1', 'C2', 'G1'].map(id => view(st, id).model), ['gpt-6.2-astra · xhigh', null, 'claude-sonnet-5']);
+  board(st, '', 'on', 'on');   // the file went: no task left
+  assert.equal(view(st, 'C1').model, null);
+});
+
+test('SessionView.codex: foreman off hides an approved Codex; on and task show it', () => {
+  const st = emptyState();
+  hook(st, 'SessionStart', {});
+  const codex = () => toSnapshot(st, 0).sessions[0].codex;
+  board(st, '', 'off', 'on');
+  assert.equal(codex(), 'off');
+  board(st, '', 'on', 'dim');
+  assert.equal(codex(), 'dim');
+  board(st, '', 'task', 'on');
+  assert.equal(codex(), 'on');
+  board(st, '', 'on');
+  assert.equal(codex(), 'off');
 });
 
 test('floors: oldest session first, project from cwd, same cwd stays two floors', () => {
@@ -66,6 +123,32 @@ test('board waiting: needs-agent waits quietly, needs-decision alerts; reasons m
   assert.deepEqual(view(st, 'A2').reasons, [{ kind: 'notification', text: 'allow?' }, { kind: 'note', text: 'needs-decision: which one?' }]);
   assert.equal(view(st, 'A2').alert, true);
   assert.equal(toSnapshot(st, 0).sessions[0].waitingCount, 1);
+});
+
+test('codex job: a stopped codex:codex-rescue agent on a waiting "codex job 7f3a running" row runs', () => {
+  const st = emptyState();
+  hook(st, 'SubagentStart', { agent_id: 'C1', agent_type: 'codex:codex-rescue' });
+  hook(st, 'SubagentStop', { agent_id: 'C1', agent_type: 'codex:codex-rescue' });
+  board(st, '1\tC1\tcodex:codex-rescue\tj\twaiting\tcodex job 7f3a running\n');
+  const c = view(st, 'C1');
+  assert.deepEqual([c.stage, c.reasons, c.alert, c.note], ['running', [], false, 'codex job 7f3a running']);
+  assert.deepEqual(c.activeTools, [{ id: 'codex-job:7f3a', name: 'codex', label: 'job 7f3a', at: c.endedAt }]);
+  assert.notEqual(c.endedAt, null);
+  assert.equal(toSnapshot(st, 0).sessions[0].waitingCount, 0);
+  // not a Codex job: another type, a needs-info note, no id, text before it
+  for (const [type, note] of [['general-purpose', 'codex job 7f3a running'], ['codex:codex-rescue', 'needs-info: which file?'],
+    ['codex:codex-rescue', 'codex job'], ['codex:codex-rescue', 'retry: codex job 7f3a']]) {
+    board(st, `1\tC1\t${type}\tj\twaiting\t${note}\n`);
+    assert.equal(view(st, 'C1').stage, 'waiting', `${type} ${note}`);
+  }
+});
+
+test('codex job placeholder: a "-" codex row waiting on its job runs, no tool', () => {
+  const st = emptyState();
+  hook(st, 'SessionStart');
+  board(st, '1\t-\tcodex:codex-rescue\tj\twaiting\tcodex job 9c1d running\n');
+  const p = view(st, 'board:1');
+  assert.deepEqual([p.role, p.stage, p.reasons, p.activeTools], ['placeholder', 'running', [], []]);
 });
 
 test('a waiting board row with no note has no reason', () => {

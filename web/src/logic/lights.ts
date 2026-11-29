@@ -45,9 +45,10 @@ export type Light =
   // the lit board's screen; from LAMPS_AT its cool light on the floor (boardBands)
   | { kind: 'board'; screen: Rect; light: { bands: Pt[][]; floor: Rect } | null };
 /** done-life-lamps: `boardLit` the board's screen is lit (board.ts boardLit); `evening` the lamps are on (phase().lamps);
- *  `floorLamps` the floor lamps' boxes (the Waiting room's: layout.ts sofaParts; the library nook's: decor.ts) and their rooms. */
+ *  `floorLamps` the floor lamps' boxes (the Waiting room's: layout.ts sofaParts; the library nook's: decor.ts) and their rooms.
+ *  `plaques` the drawn wall plaques' boxes, lit at night. */
 export interface LightsIn { glass: Rect[]; screens: number[]; lamps: number[]; hot: number[]; burns: { pt: Pt; room: RoomId }[]; clock: Rect; gauge: Rect; racks: Rect[]; leds: Pt[]
-  boardLit?: boolean; evening?: boolean; floorLamps?: { r: Rect; room: RoomId }[] }
+  boardLit?: boolean; evening?: boolean; floorLamps?: { r: Rect; room: RoomId }[]; plaques?: Rect[] }
 /** The foreman's banker lamp's foot, on its desk's free left end (Smooth sits in front of it). */
 export const foremanLampAt = (l: Pick<Layout, 'foreman'>): Pt => ({ x: l.foreman.seat.x - 20, y: l.foreman.y + 17 });
 /** A floor lamp's (decor.ts drawPiece 'lamp', 8×28 from its box's top left) shade, and its pool from the
@@ -78,7 +79,7 @@ export function flatLights(l: Layout, o: LightsIn): Light[] {
     out.push({ kind: 'lamp', pool: { x: f.x + LAMP_POOL.dx, y: f.y + LAMP_POOL.dy, rx: LAMP_POOL.rx, ry: LAMP_POOL.ry }, clip: l.rooms.main });
     for (const { r, room } of o.floorLamps ?? []) out.push({ kind: 'lamp', pool: { x: r.x0 + FLOOR_POOL.dx, y: r.y1 + FLOOR_POOL.dy, rx: FLOOR_POOL.rx, ry: FLOOR_POOL.ry }, clip: l.rooms[room] }, { kind: 'hole', r: floorLampShade(r) });
   }
-  for (const r of [...o.glass, o.clock, o.gauge, ...o.racks]) out.push({ kind: 'hole', r: { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 } });
+  for (const r of [...o.glass, o.clock, o.gauge, ...o.racks, ...(o.plaques ?? [])]) out.push({ kind: 'hole', r: { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 } });
   for (const p of o.leds) out.push({ kind: 'hole', r: { x0: p.x, y0: p.y, x1: p.x + 1, y1: p.y + 1 } });
   for (const i of o.screens) { const d = l.desks[i]; out.push({ kind: 'screen', r: { x0: d.cx - 5, y0: d.y + 3, x1: d.cx + 5, y1: d.y + 8 } }); }
   for (const i of o.hot) { const d = l.desks[i]; out.push({ kind: 'fire', x: d.cx, y: d.y + 32, clip: l.rooms[d.room] }); }   // flat.ts fireGlow's spot

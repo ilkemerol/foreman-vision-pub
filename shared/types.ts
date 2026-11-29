@@ -83,6 +83,11 @@ export interface ContextUse { used: number; peak: number }
 /** Main's latest call per MCP server: the server key, the tool after it, when it started (spool ts). */
 export interface ConnectorCall { server: string; tool: string; at: number }
 
+/** The session's Codex engine: on, approved but unusable now, or not in use. */
+export type CodexState = 'on' | 'dim' | 'off';
+/** The Codex agent's type; server and browser compare agent types only with this. */
+export const CODEX_TYPE = 'codex:codex-rescue';
+
 /** One session = one floor of the building. */
 export interface SessionView {
   sid: string;
@@ -91,6 +96,7 @@ export interface SessionView {
   firstSeen: number;
   ended: boolean;
   foreman: ForemanMode;
+  codex: CodexState;       // 'off' while the foreman mode is off
   waitingCount: number;    // agents with alert
   agents: AgentView[];
   context: ContextUse | null;   // main's; null until its first assistant message

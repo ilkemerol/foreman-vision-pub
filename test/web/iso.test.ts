@@ -210,6 +210,39 @@ test('isoDeskTag + shortHot: with every desk hot the crowded tags drop their too
   }
 });
 
+// a Codex desk's tag ends 9 px over its anchor, clear of the sitter's head disc
+test('isoDeskTag codex: 22 ± 1 px higher at k 1.625', () => {
+  const at = SCALES.filter(([, k]) => k === 1.625);
+  assert.ok(at.length > 0);
+  for (const [l, k] of at) for (const d of l.desks) {
+    const up = isoDeskTag(l, d.seat, k)[1] - isoDeskTag(l, d.seat, k, null, true)[1];
+    assert.ok(up >= 21 && up <= 23, `${l.key}: ${up}`);
+  }
+});
+
+test('isoDeskTag: no flag, today\'s result', () => {
+  for (const [l, k] of SCALES) for (const d of l.desks) for (const h of [null, 10, 19]) {
+    assert.deepEqual(isoDeskTag(l, d.seat, k, h), isoDeskTag(l, d.seat, k, h, false));
+  }
+});
+
+test('isoDeskTag codex: its bottom clears the sitter\'s disc at every text scale', () => {
+  for (const [l, k] of SCALES) {
+    const v = isoView(l.cols, l.rows);
+    for (const d of l.desks) {
+      const s = toWorld(d.seat), sy = isoProj(v, s.x, s.y, 0)[1], y = isoDeskTag(l, d.seat, k, null, true)[1];
+      // 3 LIFT_SIT (components/office/iso.ts), 32 sprite top, 1 the 40 px frame, 4 the disc over the head (headTop ≥ 0)
+      assert.ok(y + 19 * k <= sy - 3 - 32 - 1 - 4, `${l.key} k=${k}`);
+    }
+  }
+});
+
+test('isoDeskTag codex + hot: the higher one wins', () => {
+  for (const [l, k] of SCALES) for (const d of l.desks) for (const h of [10, 19]) {
+    assert.equal(isoDeskTag(l, d.seat, k, h, true)[1], Math.min(isoDeskTag(l, d.seat, k, h)[1], isoDeskTag(l, d.seat, k, null, true)[1]));
+  }
+});
+
 test('clearFlames: a hot tag over another hot desk\'s flame moves sideways, else up, off flames, tags and labels; else stays', () => {
   const r = (x0: number, y0: number, x1: number, y1: number): Rect => ({ x0, y0, x1, y1 }), W = 400;
   const own = r(140, 52, 160, 80), next = r(80, 30, 100, 58);   // its desk's flame, a hot neighbour's up-left of it

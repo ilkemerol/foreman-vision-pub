@@ -63,3 +63,13 @@ test('flatLights: one lamp pool per lit lamp, inside its desk\'s room; no lamps,
     if (x.kind === 'hole' || x.kind === 'screen') assert.ok(within(x.r, all));
   }
 });
+
+test('flatLights: the wall plaques are holes; none given, none added', () => {
+  const l = LAYOUTS[2], c = cornerSpots(l);
+  const o = { glass: windowGlass(l, n => SIZE[n]), screens: [0, 1], lamps: [0, 1], hot: [1], burns: [{ pt: doneSeats(l)[0], room: 'done' as const }], clock: c.clock, gauge: c.box, racks: [], leds: [] };
+  const plaques = [{ x0: 177, y0: 5, x1: 194, y1: 22 }, { x0: 197, y0: 5, x1: 214, y1: 22 }];
+  const base = flatLights(l, o), lit = flatLights(l, { ...o, plaques });
+  for (const r of plaques) assert.ok(lit.some(x => x.kind === 'hole' && JSON.stringify(x.r) === JSON.stringify(r)));
+  assert.deepEqual(lit.filter(x => !(x.kind === 'hole' && plaques.some(r => JSON.stringify(r) === JSON.stringify(x.r)))), base);
+  assert.deepEqual(flatLights(l, { ...o, plaques: [] }), base);
+});

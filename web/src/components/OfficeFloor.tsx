@@ -132,13 +132,13 @@ export function OfficeFloor({ s, plate, collapse = false, renderer, ctxWindow, a
   const selectedId = s.agents.find(a => agentKey(s.sid, a.key) === selected)?.id ?? null;
   // the terminal follows the hover, a click pins it; either resets once the agent leaves its spot
   const [hover, setHover] = useState<string | null>(null), [pinned, setPinned] = useState<string | null>(null);
-  const latest = useRef({ scene, agents, renderer, device, css, text, textK, selectedId, hover, pinned, target, route, sid: s.sid, sp, connectors: s.connectors, main: agents.get('main'), collapse, size, fireG, fireT });
-  latest.current = { scene, agents, renderer, device, css, text, textK, selectedId, hover, pinned, target, route, sid: s.sid, sp, connectors: s.connectors, main: agents.get('main'), collapse, size, fireG, fireT };
+  const latest = useRef({ scene, agents, renderer, device, css, text, textK, selectedId, hover, pinned, target, route, sid: s.sid, sp, connectors: s.connectors, codex: s.codex, main: agents.get('main'), collapse, size, fireG, fireT });
+  latest.current = { scene, agents, renderer, device, css, text, textK, selectedId, hover, pinned, target, route, sid: s.sid, sp, connectors: s.connectors, codex: s.codex, main: agents.get('main'), collapse, size, fireG, fireT };
 
   useEffect(() => {
     let raf = 0, last = performance.now(), styles: Style[] = [];
     const loop = (t: number) => {
-      const { scene, agents, renderer, device, css, text, textK, selectedId, hover, pinned, target, route, sid, sp, connectors, main, collapse, size, fireG, fireT } = latest.current;
+      const { scene, agents, renderer, device, css, text, textK, selectedId, hover, pinned, target, route, sid, sp, connectors, codex, main, collapse, size, fireG, fireT } = latest.current;
       const g = canvas.current?.getContext('2d'), calm = CALM?.matches ?? false;
       if (collapse && g) { fallFrame(g, t, device, size, calm); last = t; raf = requestAnimationFrame(loop); return; }
       if (st.fall) { st.fall = null; overlay.current?.style.removeProperty('visibility'); }   // shown again meanwhile
@@ -174,7 +174,7 @@ export function OfficeFloor({ s, plate, collapse = false, renderer, ctxWindow, a
         g.imageSmoothingEnabled = false;
         const out = renderer.draw(g, { scene, agents, walkers: st.walkers, trips, doors: st.doors, theme: themeOf(sid), selectedId, now: t, serverNow: serverNow(), textK, corner,
           pets: { cat: catDraw(st.cat!, t, robot.pt), robot, dock: dockOf(scene.layout), charge: chargeAt(route, sid, sNow), food: bowlFood(st.cat!, t) }, couriers, coins: st.coins,
-          ambient: { date: new Date(), calm },
+          ambient: { date: new Date(), calm }, codex,
           fire: { geom: fireG, fx, soot: sootAt(sNow, st.fire.last) },
         });
         // Smooth's tag (pets.ts catTag) and a Done lounge agent's name show only while the pointer is on them

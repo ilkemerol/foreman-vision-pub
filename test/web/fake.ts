@@ -8,7 +8,7 @@ export const agent = (o: Partial<AgentView> = {}): AgentView => ({
 });
 
 export const session = (o: Partial<SessionView> = {}): SessionView => ({
-  sid: 's1', cwd: '/w/proj', project: 'proj', firstSeen: 0, ended: false, foreman: 'off', waitingCount: 0, agents: [], context: null, connectors: [], hiddenAt: null, ...o,
+  sid: 's1', cwd: '/w/proj', project: 'proj', firstSeen: 0, ended: false, foreman: 'off', codex: 'off', waitingCount: 0, agents: [], context: null, connectors: [], hiddenAt: null, ...o,
 });
 
 export const snap = (sessions: SessionView[], o: Partial<Snapshot> = {}): Snapshot => ({

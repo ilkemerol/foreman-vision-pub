@@ -12,7 +12,8 @@ const WORKING = new Set(['spawning', 'running', 'verifying']);
  *  OVERWORK_MIN, else null. */
 export function overworkMin(a: AgentView, serverNow: number): number | null {
   if (a.role !== 'agent' || !WORKING.has(a.stage)) return null;
-  const m = Math.floor((Math.min(serverNow, a.endedAt ?? serverNow) - stretchStart(a)) / 60_000);   // a stopped one stops counting
+  const end = a.activeTools.some(t => t.id.startsWith('codex-job:')) ? serverNow : a.endedAt ?? serverNow;   // a Codex job counts on
+  const m = Math.floor((Math.min(serverNow, end) - stretchStart(a)) / 60_000);   // a stopped one stops counting
   return m >= OVERWORK_MIN ? m : null;
 }
 

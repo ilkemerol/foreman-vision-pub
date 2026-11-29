@@ -9,7 +9,7 @@ import { loadConfig } from '../src/config.ts';
 
 test('CLI flag > conf file > default', () => {
   const base = tempDir('fv-conf-');
-  const env = { CLAUDE_CONFIG_DIR: base };
+  const env = { CLAUDE_CONFIG_DIR: base, CODEX_HOME: join(base, 'codex') };
   assert.deepEqual(loadConfig([], env), {
     port: 4780, abandonMs: 600_000,
     spoolDir: join(base, 'foreman-vision', 'spool'),
@@ -20,6 +20,7 @@ test('CLI flag > conf file > default', () => {
     portFile: join(base, 'foreman-vision', 'port'),
     foremanSkill: join(base, 'skills', 'foreman', 'SKILL.md'),
     pluginsFile: join(base, 'plugins', 'installed_plugins.json'),
+    codexConfig: join(base, 'codex', 'config.toml'),
   });
   writeFileSync(join(base, 'foreman-vision.conf'), '# comment\nport = 5000\r\nabandon-minutes=2\n');
   assert.equal(loadConfig([], env).port, 5000);
