@@ -5,10 +5,10 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AskQuestion, HookPayload } from '../shared/types.ts';
 import { flag, num, type Config } from './config.ts';
-import { askScenario, doneScenario, fireScenario, hybridScenario, pixelScenario, teamScenario, type ScriptFloor } from './scenario.ts';
+import { askScenario, codexScenario, doneScenario, fireScenario, hybridScenario, pixelScenario, teamScenario, type ScriptFloor } from './scenario.ts';
 import { serve } from './server.ts';
 
-/** A spool line, a foreman board snapshot a recorded session saw (event "__board"), a board end (event "__end", as
+/** A spool line, a foreman board snapshot a recorded session saw (event "__board"), foreman's Codex state (event "__codex"), a board end (event "__end", as
  *  foreman-state.sh end), a main context use (event "__usage"), a sub-agent's tokens, its context now (event "__agentOut"),
  *  or an AskUserQuestion (event "__ask", see askLine). A tool line's `input` and `output` replace the sample call and result. */
 export type FixtureLine = { ts: number; event: string; payload: HookPayload & { text?: string; used?: number; out?: number;
@@ -53,8 +53,12 @@ export function place(root: string, sid: string, line: FixtureLine, ts: number) 
     writeFileSync(join(root, 'state', `active-${sid}`), 'on');
     return;
   }
+  if (line.event === '__codex') {
+    writeFileSync(join(root, 'state', `codex-${sid}.json`), line.payload.text ?? '');
+    return;
+  }
   if (line.event === '__end') {
-    for (const f of [`board-${sid}`, `active-${sid}`]) rmSync(join(root, 'state', f), { force: true });
+    for (const f of [`board-${sid}`, `active-${sid}`, `codex-${sid}.json`]) rmSync(join(root, 'state', f), { force: true });
     return;
   }
   if (line.event === '__usage') {
@@ -138,10 +142,10 @@ export async function simulate(cfg: Config, args: string[]) {
   });
 }
 
-const SCENARIOS: Record<string, () => ScriptFloor[]> = { pixel: pixelScenario, hybrid: hybridScenario, done: doneScenario, fire: fireScenario, ask: askScenario, team: teamScenario };
+const SCENARIOS: Record<string, () => ScriptFloor[]> = { pixel: pixelScenario, hybrid: hybridScenario, done: doneScenario, fire: fireScenario, ask: askScenario, team: teamScenario, codex: codexScenario };
 
 /** `--scenario <name>`: scripted floors (pixel: the office tour, hybrid: crowded floors, done: a full Done lounge, fire: the server-room fire,
- *  ask: answering questions from the pop-up, team: team seating), each line placed at (startAt + at) / speed. */
+ *  ask: answering questions from the pop-up, team: team seating, codex: Claude and Codex engines), each line placed at (startAt + at) / speed. */
 async function playScenario(cfg: Config, name: string, speed: number) {
   const make = Object.hasOwn(SCENARIOS, name) ? SCENARIOS[name] : undefined;
   if (!make) throw new Error(`unknown scenario: ${name} (available: ${Object.keys(SCENARIOS).join(', ')})`);

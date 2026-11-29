@@ -1,6 +1,6 @@
 import type { AskQuestion, BoardStage, HookPayload } from '../shared/types.ts';
 
-/** A spool line, a "__board" snapshot, an "__end" (the board and mode go), a "__usage" context use, an "__agentOut"
+/** A spool line, a "__board" snapshot, a "__codex" state file, an "__end" (the board, mode and Codex files go), a "__usage" context use, an "__agentOut"
  *  sub-agent's tokens or an "__ask" AskUserQuestion (answered in the terminal `terminal` ms later, else it waits for the
  *  pop-up), `at` ms after its floor opens; `backdate` moves its ts into the past. */
 export interface ScriptLine { at: number; event: string; backdate?: number; payload: Partial<HookPayload> & { text?: string; used?: number; out?: number;
@@ -68,6 +68,9 @@ function script(jobs: Record<number, [agentId: string, type: string, job: string
     },
     /** Deletes rows `ns` (a prune) and writes the board. */
     drop(at: number, ns: number[]) { for (const n of ns) rows.delete(n); write(at); },
+    /** foreman's codex-<sid>.json is now `state`. */
+    codex(at: number, state: { codex_mode: 'on' | 'off'; breaker: { state: 'available' | 'cooling_down' | 'probing' | 'auth_lost' };
+      codex_write: boolean | null; disabled_tiers: string[]; tasks?: Record<string, object> }) { add(at, '__codex', { text: JSON.stringify(state) }); },
     /** Clears the rows; the board and mode files go (foreman-state.sh end). */
     end(at: number) { rows.clear(); add(at, '__end'); },
     lines: () => out.sort((a, b) => a.at - b.at),
@@ -429,5 +432,56 @@ export function askScenario(): ScriptFloor[] {
     { sid: 'sim-ask-a', cwd: '/w/foreman-vision', startAt: 0, foreman: true, lines: a.lines(), metas: {} },
     { sid: 'sim-ask-b', cwd: '/w/notes', startAt: 2000, foreman: false, lines: b.lines(), metas: {} },
     { sid: 'sim-ask-c', cwd: '/w/cleanup', startAt: 4000, foreman: true, lines: c.lines(), metas: {} },
+  ];
+}
+
+/** Claude and Codex engines: sim-codex (Codex approved) runs Claude and Codex agents through a codex job note, a limit fall-back to
+ *  Claude and a needs-info wait while its Codex state goes on, dim, on, dim, off; sim-claude has no Codex file. */
+export function codexScenario(): ScriptFloor[] {
+  const CX = 'codex:codex-rescue', GP = 'general-purpose';
+  const jobs: Record<number, [string, string, string]> = {
+    1: ['cx-g1', GP, 'plan reader'], 2: ['cx-g2', GP, 'test runner'], 3: ['cx-g3', GP, 'docs'],
+    4: ['cx-c1', CX, 'engine marker'], 5: ['cx-c2', CX, 'board parser'], 6: ['cx-c3', CX, 'wall spacing'],
+    7: ['-', CX, 'queued job'], 8: ['cx-g4', GP, 'board parser (codex: limit)'],
+  };
+  const a = script(jobs);
+  a.open(0);
+  // the detail pop-up's Codex model: cx-c1 asked for none (config.toml's), cx-c2's actual is unknown (its request), cx-c3 knows its actual
+  const task = (agent_id: string, effort: string, model_requested: string, model_actual?: string) =>
+    ({ executor: 'codex', tier: 'deep', effort, model_requested, ...(model_actual && { model_actual }), agent_id, status: 'running' });
+  const tasks = { '4': task('cx-c1', 'xhigh', 'default'), '5': task('cx-c2', 'high', 'gpt-6.2-astra', 'unknown'), '6': task('cx-c3', 'medium', 'default', 'gpt-6.1-sol') };
+  const state = (s: 'available' | 'cooling_down' | 'probing' | 'auth_lost', codex_write: boolean | null = true, codex_mode: 'on' | 'off' = 'on') =>
+    ({ codex_mode, breaker: { state: s }, codex_write, disabled_tiers: [], tasks });
+  a.codex(0, state('available', null));
+  for (const [at, s] of [[5000, 'available'], [60_000, 'cooling_down'], [120_000, 'probing'], [130_000, 'available'], [180_000, 'auth_lost']] as const) a.codex(at, state(s));
+  a.codex(240_000, state('auth_lost', true, 'off'));
+  for (let n = 1; n <= 6; n++) a.start(jobs[n][0], jobs[n][1], 0);
+  a.board(0, [1, 2, 3, 4, 5, 6].map(n => [n, 'running']));
+  a.board(1000, [[7, 'waiting', 'codex job 9c1d running']]);
+  for (const id of ['cx-g1', 'cx-g2', 'cx-g3', 'cx-c3']) a.loop(id, 0, LOOP_END);   // cx-c3 works on through its wait, as a-config
+  // board() writes the rows as they are at the call: keep the calls in time order
+  // the rescue returned at 20 s: the job runs in Codex, verified at 90 s and done at 100 s
+  a.loop('cx-c1', 0, 20_000);
+  a.stop('cx-c1', 20_000);
+  a.board(20_000, [[4, 'waiting', 'codex job 7f3a running']]);
+  a.board(30_000, [[6, 'waiting', 'needs-info: which wall grid?']]);
+  // Codex hits its limit at 60 s: the job goes to Claude
+  a.loop('cx-c2', 0, 60_000);
+  a.stop('cx-c2', 60_000);
+  a.start('cx-g4', GP, 60_000);
+  a.board(60_000, [[5, 'failed', 'limit: to Claude'], [8, 'running']]);
+  a.loop('cx-g4', 60_000, LOOP_END);
+  a.board(90_000, [[4, 'verifying']]);
+  a.board(100_000, [[4, 'done']]);
+
+  const bjobs: Record<number, [string, string, string]> = { 1: ['cl-1', GP, 'write summary'], 2: ['cl-2', GP, 'scan notes'] };
+  const b = script(bjobs);
+  b.open(0);
+  for (const n of [1, 2]) { b.start(bjobs[n][0], GP, 0); b.loop(bjobs[n][0], 0, LOOP_END); }
+  b.board(0, [[1, 'running'], [2, 'running']]);
+
+  return [
+    { sid: 'sim-codex', cwd: '/w/foreman-vision', startAt: 0, foreman: true, lines: a.lines(), metas: {} },
+    { sid: 'sim-claude', cwd: '/w/notes', startAt: 2000, foreman: true, lines: b.lines(), metas: {} },
   ];
 }
