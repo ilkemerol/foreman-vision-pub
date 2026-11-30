@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - **Hybrid cards show the tool and engine rows.** A Hybrid agent card is now as rich as a Kanban card: name and type, the fixed tool row (a faint "no command running" between tools) and the Claude/Codex engine row. Its first row never wraps; the type, fire and badges shorten instead. Compact cards keep the first row only.
+- **Kanban columns scroll on their own.** The Kanban fills its pane instead of growing with its cards, so a long column scrolls inside itself while the Agents strip and the column heads stay put. A narrow window still scrolls sideways.
 
 ## 2026-11-29
 

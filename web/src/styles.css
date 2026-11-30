@@ -161,11 +161,13 @@ button { font: inherit; color: inherit; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(255 140 26 / .75); } 70% { box-shadow: 0 0 0 9px rgb(255 140 26 / 0); } 100% { box-shadow: 0 0 0 0 rgb(255 140 26 / 0); } }
 @keyframes pop { 0% { transform: scale(.85); opacity: 0; } 60% { transform: scale(1.04); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 
-/* one floor's columns, full width and height of the pane (top-aligned, scrolls when taller) */
-.slide > .pane > .kanban { flex: 1; align-self: flex-start; min-height: 100%; margin: 0; }
+/* one floor fills the pane; each card column scrolls independently */
+.slide > .pane > .kanban { flex: 1; height: 100%; min-height: 0; min-width: 0; margin: 0; overflow-x: auto; overflow-y: hidden; }
 .kanban { display: grid; grid-template-rows: auto auto 1fr; gap: 6px; }
 .kanban.ended { opacity: .5; }
 .krow { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 6px; }
+.kanban > .krow:not(.khead) { min-height: 0; }
+.kanban > .krow:not(.khead) > .kcol { min-height: 0; overflow-y: auto; }
 .khead .kcol { font-weight: 600; color: var(--dim); background: none; min-height: 0; }
 .kcol { min-height: 40px; padding: 4px; border-radius: 6px; background: rgb(255 255 255 / .02); }
 /* the tool's own bottom row (AgentChip slot); a new command or the faint placeholder fades in */
