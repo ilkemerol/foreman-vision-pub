@@ -44,7 +44,7 @@ function HybridFloor({ s, size, resized, selected, onSelect, onList }: { s: Sess
       </button>}
       {s.agents.map(a => { const p = o.chips.get(a.id); return p && (
         <div key={a.id} className={`hslot${p.compact ? ' compact' : ''}${hi(a.id)}`} style={{ left: p.x, top: p.y, width: p.w, height: p.h }} {...hoverOf(a.id)}>
-          <AgentChip a={a} selected={selId === a.id} hot={overworkMin(a, now)} onClick={() => onSelect(s.sid, a.key)} />
+          <AgentChip a={a} selected={selId === a.id} hot={overworkMin(a, now)} slot={!p.compact} onClick={() => onSelect(s.sid, a.key)} />
         </div>); })}
       {o.cards.map(c => c.more && <button key={c.room} className="hmore" style={{ left: c.more.x, top: c.more.y, width: c.more.w, height: c.more.h }}
         title={t('hybrid.more', { n: c.more.n })} aria-label={t('hybrid.more', { n: c.more.n })} onClick={() => onList(s.sid, c.room)}>+{c.more.n}</button>)}

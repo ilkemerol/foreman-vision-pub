@@ -24,7 +24,8 @@ export interface OrbitLink { id: string; parentId: string; main: boolean; d: str
 export interface Orbit { main: Rect; cards: OrbitCard[]; chips: Map<string, OrbitChip>; edges: OrbitEdge[]; links: OrbitLink[] }
 
 export const BASE = { w: 1240, h: 680 } as const;
-const CHIP = { w: 136, h: 40, cw: 112, ch: 28, gx: 8, gy: 6 };   // normal and compact (cw × ch) chip, gaps
+// normal (name / tool / engine rows) and compact (cw × ch, name only) chip, gaps; at BASE w 164 still fits 3 in Work, 2 in Done and Verify
+const CHIP = { w: 164, h: 58, cw: 112, ch: 28, gx: 8, gy: 6 };
 const CARD = { head: 32, pad: 10, minW: 200, gap: 6 };            // gap: each slot is inset this much on every side
 const MAIN = { w: 200, h: 100 };
 /** Each room's slot as fractions of the box, and where its card sits in it (share of the free space left / above). */

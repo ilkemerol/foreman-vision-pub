@@ -3,6 +3,12 @@
 All notable changes to foreman-vision, newest first. Entries are dated; since 0.2.0 the version in `package.json`, which the About pop-up shows, is named in the entry that changes it.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-11-30
+
+### Changed
+
+- **Hybrid cards show the tool and engine rows.** A Hybrid agent card is now as rich as a Kanban card: name and type, the fixed tool row (a faint "no command running" between tools) and the Claude/Codex engine row. Its first row never wraps; the type, fire and badges shorten instead. Compact cards keep the first row only.
+
 ## 2026-11-29
 
 ### Added

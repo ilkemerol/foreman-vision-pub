@@ -66,8 +66,8 @@ test('orbitLayout: cards inside the box and apart from each other and from main,
 test('orbitLayout: the work card on top of main; a card shrinks with its agents, an empty one is its header', () => {
   const box = { w: 1240, h: 680 };
   const one = orbitLayout([main, agent({ id: 'r' })], box), six = orbitLayout([main, ...Array.from({ length: 6 }, (_, i) => agent({ id: `r${i}` }))], box);
-  assert.deepEqual([card(one, 'work').w, card(one, 'work').h], [200, 82]);
-  assert.deepEqual([card(six, 'work').w, card(six, 'work').h], [444, 128]);
+  assert.deepEqual([card(one, 'work').w, card(one, 'work').h], [200, 100]);
+  assert.deepEqual([card(six, 'work').w, card(six, 'work').h], [528, 164]);
   assert.deepEqual([card(one, 'queue').w, card(one, 'queue').h, card(one, 'queue').n], [200, 32, 0]);
   assert.ok(card(one, 'work').y + card(one, 'work').h <= one.main.y);
   assert.deepEqual([one.main.w, one.main.h, one.main.x, one.main.y], [200, 100, 520, 290]);
@@ -82,7 +82,10 @@ test('orbitLayout: 22 agents over five stages fit without compact or +N', () => 
 });
 
 test('orbitLayout: a card past its normal grid goes compact; past its compact grid it shows the newest and a +N cell', () => {
-  const box = { w: 1240, h: 680 };
+  const box = { w: 1240, h: 680 }, six = orbitLayout(done(6), box);
+  // a normal chip carries the name, tool and engine rows: 164×58, six of them fill the exit card
+  assert.deepEqual([card(six, 'exit').compact, card(orbitLayout(done(7), box), 'exit').compact], [false, true]);
+  assert.ok([...six.chips.values()].every(p => !p.compact && p.w === 164 && p.h === 58));
   const nine = card(orbitLayout(done(9), box), 'exit');
   assert.deepEqual([nine.compact, nine.more, nine.w, nine.h], [true, null, 252, 206]);
   const o = orbitLayout(done(30), box), c = card(o, 'exit');
