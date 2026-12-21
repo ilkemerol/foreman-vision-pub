@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **A softer alert sound.** The alert is two short rising wooden ticks instead of the two-note kalimba chime.
+- **A softer alert sound.** The alert is two short rising wooden ticks instead of the two-note kalimba chime, and the Settings hint says so.
 - The version in `package.json` is now 0.4.1; the About pop-up shows it.
 
 ## 2026-11-30
