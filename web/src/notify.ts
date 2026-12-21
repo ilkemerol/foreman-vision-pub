@@ -45,28 +45,27 @@ function makeRoom(ctx: AudioContext) {
   return dry;
 }
 
-function partial(ctx: AudioContext, out: AudioNode, t: number, freq: number, peak: number, attack: number, decay: number) {
+/** One short triangle tick whose pitch drops fast to 70 Hz, a small wooden "tok". */
+function tick(ctx: AudioContext, out: AudioNode, t: number, freq: number) {
   const o = ctx.createOscillator();
   const g = ctx.createGain();
-  o.frequency.value = freq;
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(peak, t + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(70, t + 0.041);
+  g.gain.setValueAtTime(0.8, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
   o.connect(g).connect(out);
   o.start(t);
-  o.stop(t + attack + decay + 0.02);
+  o.stop(t + 0.06);
 }
 
-/** Two kalimba notes, each a soft tone plus a brief metallic pluck. */
+/** Two rising ticks, 1040 Hz then 1300 Hz; peak 0.8 into the room's 0.3 dry gain. */
 export function beep() {
   try {
     audio ??= new AudioContext();
     room ??= makeRoom(audio);
     void audio.resume(); // created before a user gesture it starts suspended
     const t = audio.currentTime + 0.01;
-    for (const [f, at] of [[523.25, 0], [783.99, 0.11]]) {
-      partial(audio, room, t + at, f, 0.65, 0.003, 0.75);
-      partial(audio, room, t + at, f * 6.27, 0.07, 0.002, 0.05);
-    }
+    for (const [f, at] of [[1040, 0], [1300, 0.11]]) tick(audio, room, t + at, f);
   } catch { /* no audio available: stay silent */ }
 }

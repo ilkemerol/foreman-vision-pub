@@ -3,6 +3,12 @@
 All notable changes to foreman-vision, newest first. Entries are dated; since 0.2.0 the version in `package.json`, which the About pop-up shows, is named in the entry that changes it.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-12-21
+
+### Changed
+
+- **A softer alert sound.** The alert is two short rising wooden ticks instead of the two-note kalimba chime.
+
 ## 2026-11-30
 
 ### Changed
